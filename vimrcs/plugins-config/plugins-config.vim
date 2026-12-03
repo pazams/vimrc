@@ -7,6 +7,9 @@
 lua <<EOF
 require('mini.pick').setup()
 require('mini.extra').setup()
+-- Only the mappings below are exposed. :Pick would reach pickers that can show
+-- terminal contents (builtin buffers preview, buf_lines in a terminal, registers).
+pcall(vim.api.nvim_del_user_command, 'Pick')
 local P, X = MiniPick.builtin, MiniExtra.pickers
 
 -- like ctrlp's 'ra': search from the git root, else cwd
