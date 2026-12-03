@@ -1,39 +1,52 @@
-""""""""""""""""""""""""""""""
-" => CTRL-P
-""""""""""""""""""""""""""""""
-let g:ctrlp_working_path_mode = 'ra'
-map <leader>j :CtrlP<cr>
-map <c-b> :CtrlPBuffer<cr>
-map <leader>m :CtrlPMixed<cr>
-let g:ctrlp_max_height = 20
-let g:ctrlp_custom_ignore = 'node_modules\|^\.DS_Store\|^\.git\|^\.coffee'
-let g:ctrlp_max_files=0
-let g:ctrlp_max_depth=40
+"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
+" => mini.pick + mini.extra (files, grep, buffers, MRU)
+"    replaces ctrlp.vim + ack.vim. Uses rg; respects .gitignore.
+"    In a picker: <Tab> preview, <C-x>/<C-v>/<C-t> split/vsplit/tab,
+"    <C-q> results -> quickfix.
+"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
+lua <<EOF
+require('mini.pick').setup()
+require('mini.extra').setup()
+local P, X = MiniPick.builtin, MiniExtra.pickers
 
-""""""""""""""""""""""""""""""
-" => MRU via CTRL-P plugin
-""""""""""""""""""""""""""""""
-" avoid collision with local find, vnoremap <leader>f
-nnoremap <leader>f :CtrlPMRU<cr>
+-- like ctrlp's 'ra': search from the git root, else cwd
+local function root() return vim.fs.root(0, '.git') or vim.fn.getcwd() end
 
+-- buffers, excluding :terminal buffers
+local function buffers()
+  local items = {}
+  for _, b in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.bo[b].buflisted and vim.bo[b].buftype ~= 'terminal' then
+      local name = vim.api.nvim_buf_get_name(b)
+      table.insert(items, {
+        bufnr = b,
+        text = name ~= '' and vim.fn.fnamemodify(name, ':~:.') or ('[No Name ' .. b .. ']'),
+      })
+    end
+  end
+  MiniPick.start({ source = { name = 'Buffers', items = items } })
+end
 
-""""""""""""""""""""""""""""""
-" => buffer explorer via CTRL-P plugin
-""""""""""""""""""""""""""""""
-map <leader>o :CtrlPBuffer<cr>
+local function map(mode, lhs, fn) vim.keymap.set(mode, lhs, fn, { silent = true }) end
+map('n', '<leader>j', function() P.files(nil, { source = { cwd = root() } }) end)
+map('n', '<c-b>', buffers)
+map('n', '<leader>o', buffers)
+-- <leader>f in normal mode only: visual <leader>f is a local find (basic.vim)
+map('n', '<leader>f', function() X.oldfiles() end)
+map('n', '<c-f>', function() P.grep_live(nil, { source = { cwd = root() } }) end)
+map('n', '<leader>m', P.resume)
+-- visual gv: grep the project for the selected text (literal)
+map('x', 'gv', function()
+  local text = vim.fn.getregion(vim.fn.getpos('v'), vim.fn.getpos('.'), { type = vim.fn.mode() })[1]
+  vim.api.nvim_feedkeys(vim.keycode('<Esc>'), 'nx', false)
+  P.grep({ pattern = text, method = 'plain' }, { source = { cwd = root() } })
+end)
+EOF
 
 """"""""""""""""""""""""""""""
 " => Vim grep
 """"""""""""""""""""""""""""""
-let Grep_Skip_Dirs = 'RCS CVS SCCS .svn generated'
 set grepprg=/bin/grep\ -nH
-
-""""""""""""""""""""""""""""""
-" => ack with silver searcher (ag)
-""""""""""""""""""""""""""""""
-if executable('ag')
-  let g:ackprg = 'ag --column'
-endif
 
 """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " => Nerd Tree
