@@ -1,0 +1,3 @@
+# used by mini.pick pickers (plugins-config.vim)
+--hidden
+--glob=!.git/
